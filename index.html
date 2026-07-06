@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Express Partner - Attrition Reasons</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f2f5; padding: 20px; }
+        .container { max-width: 900px; margin: 0 auto; }
+        .header { background: #1F4E79; color: white; padding: 30px; border-radius: 12px 12px 0 0; }
+        .header h1 { font-size: 24px; margin-bottom: 8px; }
+        .header p { opacity: 0.9; font-size: 14px; }
+        .form-body { background: white; padding: 30px; border-radius: 0 0 12px 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .step { display: none; }
+        .step.active { display: block; }
+        .partner-btn { display: block; width: 100%; padding: 14px 20px; margin: 8px 0; background: #f8f9fa; border: 2px solid #e0e0e0; border-radius: 8px; cursor: pointer; font-size: 15px; text-align: left; transition: all 0.2s; }
+        .partner-btn:hover { border-color: #1F4E79; background: #f0f7ff; }
+        .partner-btn.selected { border-color: #1F4E79; background: #e8f0fe; font-weight: 600; }
+        .rider-card { background: #f8f9fa; border: 1px solid #e0e0e0; border-radius: 10px; padding: 20px; margin: 16px 0; }
+        .rider-card h3 { color: #1F4E79; margin-bottom: 4px; font-size: 15px; }
+        .rider-card .rider-id { color: #666; font-size: 12px; margin-bottom: 12px; }
+        .field { margin: 12px 0; }
+        .field label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 13px; color: #333; }
+        .field select { width: 100%; padding: 10px 12px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; background: white; }
+        .field input[type="text"] { width: 100%; padding: 10px 12px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; margin-top: 8px; display: none; }
+        .btn { padding: 12px 28px; border: none; border-radius: 8px; font-size: 15px; cursor: pointer; font-weight: 600; transition: all 0.2s; }
+        .btn-primary { background: #1F4E79; color: white; }
+        .btn-primary:hover { background: #163a5c; }
+        .btn-secondary { background: #e0e0e0; color: #333; }
+        .btn-secondary:hover { background: #ccc; }
+        .btn-success { background: #28a745; color: white; }
+        .btn-success:hover { background: #218838; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .actions { margin-top: 24px; display: flex; gap: 12px; justify-content: space-between; }
+        .progress { background: #e0e0e0; height: 6px; border-radius: 3px; margin: 20px 0; }
+        .progress-bar { background: #1F4E79; height: 100%; border-radius: 3px; transition: width 0.3s; }
+        .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+        .badge-count { background: #e8f0fe; color: #1F4E79; }
+        .required { color: red; }
+        .validation-error select { border-color: red; }
+        .error-msg { color: red; font-size: 12px; margin-top: 4px; display: none; }
+        .success-msg { text-align: center; padding: 40px; }
+        .success-msg h2 { color: #28a745; margin-bottom: 12px; }
+        .spinner { display: inline-block; width: 20px; height: 20px; border: 3px solid #fff; border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; margin-right: 8px; vertical-align: middle; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .toast { position: fixed; top: 20px; right: 20px; padding: 14px 24px; border-radius: 8px; color: white; font-weight: 600; z-index: 9999; display: none; }
+        .toast-success { background: #28a745; }
+        .toast-error { background: #dc3545; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>Express Partner - Attrition Reasons</h1>
+        <p>Please select your company, then provide the reason for attrition and current status for each removed rider.</p>
+    </div>
+    <div class="form-body">
+        <!-- Step 1: Partner Selection -->
+        <div class="step active" id="step1">
+            <h2 style="margin-bottom:16px;">Select your Company / Partner</h2>
+            <div id="partnerList"></div>
+            <div class="actions">
+                <div></div>
+                <button class="btn btn-primary" onclick="goToRiders()">Next →</button>
+            </div>
+        </div>
+
+        <!-- Step 2: Rider Forms -->
+        <div class="step" id="step2">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h2 id="partnerTitle"></h2>
+                <span class="badge badge-count" id="riderCount"></span>
+            </div>
+            <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+            <div id="riderForms"></div>
+            <div class="actions">
+                <button class="btn btn-secondary" onclick="goBack()">← Back</button>
+                <button class="btn btn-success" id="submitBtn" onclick="submitForm()">✓ Submit</button>
+            </div>
+        </div>
+
+        <!-- Step 3: Success -->
+        <div class="step" id="step3">
+            <div class="success-msg">
+                <h2>✓ Submitted Successfully!</h2>
+                <p>Thank you! Your responses have been recorded.</p>
+                <p style="margin-top:12px; color:#666;">Submitted for: <strong id="submittedPartner"></strong></p>
+                <br>
+                <button class="btn btn-secondary" onclick="resetForm()">↻ Submit for Another Partner</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// =====================================================
+// CONFIGURATION — UPDATE THESE VALUES
+// =====================================================
+// Replace this URL with your Google Apps Script Web App URL after deployment
+const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyvk0HS3-mEJrQkg8eLUyUGkuk1EDiU00IQM78I0gTodHftNRbWEdYqqH53jnY6nV9Z/exec';
+// =====================================================
+
+const partnerData = {
+    "Express-AL WASEEM DELIVERY SERVICES(Doha)": [
+        "1774974153518369 - MD REZAUL HAQUE",
+        "1778753442512456 - Rokib Islam md",
+        "1778753838518090 - Ali Hamza Muhammad",
+        "1778766699521670 - Mubshair Ali Muhammad",
+        "1781195609545463 - Sarfundin",
+        "1781573524581113 - Sajid",
+        "1778061649580607 - MUHAMMAD ABDULLAH",
+        "1778766178518334 - Sawon Miah Md Masir",
+        "1779002020554144 - Muhammad Umer",
+        "1780553807521958 - Aajad"
+    ],
+    "Express-CITY BLOCK DELIVERY SERVICES(Doha)": [
+        "1774458292545568 - MD HRIDOY MIA MD",
+        "1774465885593651 - ALI RAZA AKHTER",
+        "1780709277580807 - SANY AHMED",
+        "1774802367580228 - MD RIFAT"
+    ],
+    "Express-FIRST FOOD DELIVERY SERVICES(Doha)": [
+        "1780591906502362 - MUHAMMD NOMAN",
+        "1779293799518047 - MUHAMMAD UZAIR",
+        "1779059811554504 - MUHAMMAD ABRAR",
+        "1779054020512693 - ASIM NASEER",
+        "1779053733554489 - ATIF ALI",
+        "1779033543518568 - ZAIN UL ABEDIN"
+    ],
+    "Express-FLY DELIVERY SERVICES(Doha)": [
+        "1778765075521595 - Hassan Fareed Muhammad",
+        "1778768344580753 - MD MEHEDI HASAN",
+        "1776287198545173 - MUHAMMAD USMAN MUHAMMAD",
+        "1775507959518158 - ZAIN ALI ASIM RANA",
+        "1775505194512831 - USMAN ABID",
+        "1774643652554952 - ASHIK MD NURUL"
+    ],
+    "Express-GAZIRTEK TRADING FOOD DELIVERY SERVICE (Doha)": [
+        "1775335714545297 - GULAM",
+        "1774542484573931 - RATUL HASAN",
+        "1774542051518900 - RASHED MILON",
+        "1774460258580530 - ARMAN HOSSAIN",
+        "1770285262593165 - REDWAN ISLAM"
+    ],
+    "Express-NB FOOD DELIVERY SERVICES(Doha)": [
+        "1781959044502708 - MUSA RUSULE",
+        "1779217017545316 - MOHAMMED NIYAZ KARUTHA",
+        "1780577006512891 - MD NAZIR AHAMMED",
+        "1779272256545953 - SHIMUL BHUYIAN MD",
+        "1779219023545178 - NOUSHAD AMBADATH",
+        "1779034423512836 - ZAIN SHOUKAT",
+        "1779019337518031 - YOUSUF AHMED MD"
+    ],
+    "Express-On Moovo Trading and  Services (Doha)": [
+        "1781458707581974 - Adeel",
+        "1781452177581555 - Muhammad",
+        "1774850717593389 - Victor",
+        "1774794532545980 - Desmond",
+        "1774793823512192 - Peter",
+        "1774793374521379 - Stephen",
+        "1774791196534849 - Kenneth"
+    ],
+    "Express-ROMA INTERNATIONAL DELIVERY SERVICES(Doha)": [
+        "1770706625593275 - Mohammed Shahbaaz"
+    ],
+    "Express-Slue Food Delivery(Doha)": [
+        "1780427107554672 - EKSHAN",
+        "1779110307554330 - mohammed siam mohammed",
+        "1779109728512561 - AFLATH HAMEED",
+        "1779059168580826 - MD NUR MOOHAMMOD",
+        "1779052899580122 - MD MAHADY HASAN",
+        "1779110307554330 - FAHIM ULLAH",
+        "1779109728512561 - JAMIL UDDIN MD",
+        "1779109728512561 - ARAFT CHOWDHURY",
+        "1779062586512423 - MUHAMMAD ASFAND YAR",
+        "1779060465580535 - FAHAD AHMED MD SAJAL",
+        "1779042553518780 - MD SHAHADAT"
+    ],
+    "Express-SNOW FALL DELIVERY(Doha)": [
+        "1779125198518943 - ZAHEER ABBAS",
+        "1779351247512569 - ABBAS ALI",
+        "1779229341554700 - MUHAMMAD ALI",
+        "1779228111545710 - JONAED AHMAD"
+    ],
+    "Express-SPEEDO DELIVERY(Doha)": [
+        "1779051369521636 - SHARIF KHAN",
+        "1779049979521233 - SABDAR ALI",
+        "1779303787545670 - MD NAYEEM UDDIN",
+        "1779267992521592 - MUHAMMAD NASIR MEHMOOD",
+        "1779216113521726 - MOHAMMAD RASEL MIAH",
+        "1779050555554926 - MD NAZMUL",
+        "1779050227518652 - Md Hridoy",
+        "1779049979521233 - JITENDRA",
+        "1779047038580773 - MUHAMMAD ARSLAN",
+        "1779047038580773 - MUHAMMAD ARMAN ALI",
+        "1779045958518184 - SOJIB AHMED",
+        "1779045442521918 - MUDASSAR HASSAN",
+        "1779044767580579 - MD JUNAYED",
+        "1779025361512860 - MUHAMMAD UMAR FAROOQ",
+        "1779023456512720 - RATAN NATH",
+        "1779021367518839 - ABDUR RAHIM"
+    ],
+    "Express-WAY POINT TRANSPORTATION(Doha)": [
+        "1781645610581172 - Riswan Ahamed",
+        "1780342940512837 - Anik Mondol",
+        "1779052990518276 - Abdulnazir",
+        "1779053777554955 - Md Rezaul",
+        "1779047908521694 - Md Abu",
+        "1779039308512665 - Md Ali",
+        "1779034928580514 - Ameed Asik"
+    ],
+    "Express-ZAIN FOOD DELIVERY(Doha)": [
+        "1778503527580895 - AZAM"
+    ]
+};
+
+const reasonOptions = [
+    "Due to performance (Different KPIs)",
+    "Control Issue",
+    "Issue with Keeta express payout",
+    "Less Login Hours",
+    "Accident",
+    "Vehicle issue (will rejoin)",
+    "Other (Please Specify)"
+];
+
+const statusOptions = ["Talabat", "Snoonu", "Rafeeq", "Unemployed", "Cannot Trace"];
+
+let selectedPartner = null;
+
+function init() {
+    const list = document.getElementById('partnerList');
+    list.innerHTML = '';
+    Object.keys(partnerData).forEach(partner => {
+        const btn = document.createElement('button');
+        btn.className = 'partner-btn';
+        const count = partnerData[partner].length;
+        btn.innerHTML = `${partner} <span class="badge badge-count">${count} riders</span>`;
+        btn.onclick = () => selectPartner(partner, btn);
+        list.appendChild(btn);
+    });
+}
+
+function selectPartner(partner, btn) {
+    document.querySelectorAll('.partner-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    selectedPartner = partner;
+}
+
+function goToRiders() {
+    if (!selectedPartner) { alert('Please select a partner first.'); return; }
+    document.getElementById('step1').classList.remove('active');
+    document.getElementById('step2').classList.add('active');
+    document.getElementById('partnerTitle').textContent = selectedPartner;
+    const riders = partnerData[selectedPartner];
+    document.getElementById('riderCount').textContent = riders.length + ' riders';
+    document.getElementById('progressBar').style.width = '0%';
+    buildRiderForms(riders);
+}
+
+function buildRiderForms(riders) {
+    const container = document.getElementById('riderForms');
+    container.innerHTML = '';
+    riders.forEach((rider, idx) => {
+        const parts = rider.split(' - ');
+        const riderId = parts[0];
+        const riderName = parts.slice(1).join(' - ');
+        const card = document.createElement('div');
+        card.className = 'rider-card';
+        card.innerHTML = `
+            <h3>Rider ${idx + 1}: ${riderName}</h3>
+            <div class="rider-id">ID: ${riderId}</div>
+            <div class="field">
+                <label>Reason for Attrition <span class="required">*</span></label>
+                <select id="reason_${idx}" onchange="toggleOther(${idx}); updateProgress();">
+                    <option value="">-- Select Reason --</option>
+                    ${reasonOptions.map(r => `<option value="${r}">${r}</option>`).join('')}
+                </select>
+                <input type="text" id="otherReason_${idx}" placeholder="Please specify the reason...">
+            </div>
+            <div class="field">
+                <label>Current Status <span class="required">*</span></label>
+                <select id="status_${idx}" onchange="updateProgress();">
+                    <option value="">-- Select Status --</option>
+                    ${statusOptions.map(s => `<option value="${s}">${s}</option>`).join('')}
+                </select>
+            </div>
+        `;
+        container.appendChild(card);
+    });
+}
+
+function toggleOther(idx) {
+    const sel = document.getElementById(`reason_${idx}`);
+    const other = document.getElementById(`otherReason_${idx}`);
+    other.style.display = sel.value === 'Other (Please Specify)' ? 'block' : 'none';
+}
+
+function updateProgress() {
+    const riders = partnerData[selectedPartner];
+    let filled = 0;
+    riders.forEach((_, idx) => {
+        if (document.getElementById(`reason_${idx}`).value) filled++;
+        if (document.getElementById(`status_${idx}`).value) filled++;
+    });
+    const pct = Math.round((filled / (riders.length * 2)) * 100);
+    document.getElementById('progressBar').style.width = pct + '%';
+}
+
+function showToast(msg, type) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast toast-' + type;
+    t.style.display = 'block';
+    setTimeout(() => { t.style.display = 'none'; }, 4000);
+}
+
+function submitForm() {
+    const riders = partnerData[selectedPartner];
+    let valid = true;
+    let responses = [];
+
+    riders.forEach((rider, idx) => {
+        const reasonEl = document.getElementById(`reason_${idx}`);
+        const statusEl = document.getElementById(`status_${idx}`);
+
+        if (!reasonEl.value || !statusEl.value) {
+            valid = false;
+            if (!reasonEl.value) reasonEl.style.borderColor = 'red';
+            if (!statusEl.value) statusEl.style.borderColor = 'red';
+        } else {
+            reasonEl.style.borderColor = '#ccc';
+            statusEl.style.borderColor = '#ccc';
+        }
+
+        let finalReason = reasonEl.value;
+        if (reasonEl.value === 'Other (Please Specify)') {
+            const otherText = document.getElementById(`otherReason_${idx}`).value.trim();
+            finalReason = otherText ? `Other: ${otherText}` : 'Other (not specified)';
+        }
+
+        const parts = rider.split(' - ');
+        responses.push({
+            partner: selectedPartner,
+            rider_id: parts[0],
+            rider_name: parts.slice(1).join(' - '),
+            reason: finalReason,
+            current_status: statusEl.value,
+            timestamp: new Date().toISOString()
+        });
+    });
+
+    if (!valid) {
+        showToast('Please fill in all required fields', 'error');
+        document.querySelector('select[style*="red"]').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+    }
+
+    // Disable button and show spinner
+    const btn = document.getElementById('submitBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Submitting...';
+
+    // Send to Google Sheets
+    fetch(GOOGLE_SCRIPT_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ responses: responses })
+    }).then(() => {
+        // Show success (no-cors won't give us response, but data is sent)
+        document.getElementById('step2').classList.remove('active');
+        document.getElementById('step3').classList.add('active');
+        document.getElementById('submittedPartner').textContent = selectedPartner;
+        showToast('Responses submitted successfully!', 'success');
+    }).catch(err => {
+        showToast('Submission failed. Please try again.', 'error');
+        btn.disabled = false;
+        btn.innerHTML = '✓ Submit';
+    });
+}
+
+function goBack() {
+    document.getElementById('step2').classList.remove('active');
+    document.getElementById('step1').classList.add('active');
+}
+
+function resetForm() {
+    selectedPartner = null;
+    document.querySelectorAll('.partner-btn').forEach(b => b.classList.remove('selected'));
+    document.getElementById('step3').classList.remove('active');
+    document.getElementById('step1').classList.add('active');
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
